@@ -6,7 +6,8 @@
 	}
 }
 
-127.0.0.1:{$HEARTHLINE_PORT:8083} {
+:{$HEARTHLINE_PORT:8083} {
+	bind 127.0.0.1
 	encode zstd gzip
 
 	request_body {
