@@ -61,7 +61,6 @@ services:
   gateway:
     network_mode: host
     ports: !reset []
-    cap_add: !reset []
     environment:
       HEARTHLINE_PORT: ${HEARTHLINE_PORT:-8083}
     volumes: !override
