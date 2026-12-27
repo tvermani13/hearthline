@@ -34,12 +34,19 @@ class ScenarioAResponse(BaseModel):
     ten_year_opportunity_cost: float
 
 
+class ImpliedForwardPoint(BaseModel):
+    horizon: str = Field(..., min_length=1, max_length=16)
+    target_date: str | None = Field(default=None, max_length=16)
+    delta_bps: float = Field(..., ge=-1_000, le=1_000)
+
+
 class ScenarioBRequest(BaseModel):
     portfolio: PortfolioInputs
     deal: DealInputs
     loan_amount: float = Field(..., ge=0, le=1_000_000_000_000)
     sofr_rate: float = Field(..., ge=-0.05, le=1)
     broker_spread: float = Field(0.02, ge=0, le=0.5)
+    implied_forward_curve: list[ImpliedForwardPoint] | None = Field(default=None, max_length=6)
 
 
 class StressRow(BaseModel):
@@ -49,9 +56,16 @@ class StressRow(BaseModel):
     net_cashflow_monthly: float
 
 
+class ForwardStressRow(StressRow):
+    horizon: str
+    target_date: str | None = None
+    delta_bps: float
+
+
 class ScenarioBResponse(BaseModel):
     base: StressRow
     stressed: list[StressRow]
+    forward_curve_rows: list[ForwardStressRow] | None = None
 
 
 class RiskRequest(BaseModel):
