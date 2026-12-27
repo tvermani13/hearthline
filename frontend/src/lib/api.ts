@@ -58,10 +58,38 @@ export type AcquisitionCandidate = {
 };
 export type AcquisitionRun = {id:string;search_id:string;scanned_at:string;status:string;detail:string;candidates:AcquisitionCandidate[]};
 
+export type MacroFedWatchCurvePoint = {
+  horizon: string;
+  target_date: string | null;
+  implied_effr: number;
+  delta_from_current_bps: number;
+};
+
+export type MacroFedWatch = {
+  as_of_date: string | null;
+  completeness: string | null;
+  provider: string | null;
+  source: string | null;
+  license_tier: string | null;
+  current_target_range: string | null;
+  next_meeting: {
+    meeting_date: string;
+    expected_change_bps: number | null;
+    cut_probability: number | null;
+    hold_probability: number | null;
+    hike_probability: number | null;
+    modal_range: string | null;
+    modal_probability: number | null;
+  };
+  implied_curve: MacroFedWatchCurvePoint[];
+};
+
 export type MacroResponse = {
   sofr: { series_id: string; date: string | null; value: number | null };
   effr: { series_id: string; date: string | null; value: number | null };
-  source: "market_hub" | "fred" | "fallback";
+  source: "market-hub" | "market_hub" | "fred" | "fallback";
+  treasury_curve?: { as_of_date: string | null; nominal: Record<string, number> };
+  fedwatch?: MacroFedWatch;
 };
 
 export type SmartVaultSnapshotProvenance = {
@@ -130,6 +158,11 @@ export type ScenarioBRequest = {
   loan_amount: number;
   sofr_rate: number;
   broker_spread: number;
+  implied_forward_curve?: Array<{
+    horizon: string;
+    target_date?: string | null;
+    delta_bps: number;
+  }>;
 };
 
 export type ScenarioBResponse = {
@@ -140,6 +173,13 @@ export type ScenarioBResponse = {
     net_cashflow_monthly: number;
   };
   stressed: Array<ScenarioBResponse["base"]>;
+  forward_curve_rows?: Array<
+    ScenarioBResponse["base"] & {
+      horizon: string;
+      target_date?: string | null;
+      delta_bps: number;
+    }
+  >;
 };
 
 export type RiskRequest = {

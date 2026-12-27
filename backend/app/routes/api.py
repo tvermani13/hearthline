@@ -15,6 +15,7 @@ from app.engine.monte_carlo import margin_call_probability
 from app.engine.sbloc_cashflow import compute_sbloc_cashflow, stress_test_rates
 from app.engine.tax_drag import estimate_gross_sale_for_net_cash, ten_year_opportunity_cost
 from app.routes.models import (
+    ForwardStressRow,
     RiskHorizonResult,
     RiskRequest,
     RiskResponse,
@@ -85,6 +86,8 @@ async def macro(_principal: CurrentPrincipal) -> dict:
                     "as_of_date": hub.treasury_as_of_date,
                     "nominal": hub.treasury_nominal,
                 }
+            if hub.fedwatch:
+                payload["fedwatch"] = hub.fedwatch
             return payload
         except Exception:
             logger.exception("Market Hub macro fetch failed; trying FRED or fallback")
@@ -147,7 +150,7 @@ def scenario_a(req: ScenarioARequest, _principal: CurrentPrincipal) -> ScenarioA
     )
 
 
-@router.post("/scenario-b")
+@router.post("/scenario-b", response_model=ScenarioBResponse, response_model_exclude_none=True)
 def scenario_b(req: ScenarioBRequest, _principal: CurrentPrincipal) -> ScenarioBResponse:
     base = compute_sbloc_cashflow(
         loan_amount=req.loan_amount,
@@ -175,6 +178,30 @@ def scenario_b(req: ScenarioBRequest, _principal: CurrentPrincipal) -> ScenarioB
             )
         )
 
+    forward_rows: list[ForwardStressRow] | None = None
+    if req.implied_forward_curve:
+        forward_rows = []
+        for point in req.implied_forward_curve:
+            implied_sofr = float(req.sofr_rate + point.delta_bps / 10_000.0)
+            row = compute_sbloc_cashflow(
+                loan_amount=req.loan_amount,
+                sofr_rate=implied_sofr,
+                broker_spread=req.broker_spread,
+                expected_monthly_rent=req.deal.expected_monthly_rent,
+                operating_expenses=req.deal.operating_expenses,
+            )
+            forward_rows.append(
+                ForwardStressRow(
+                    horizon=point.horizon,
+                    target_date=point.target_date,
+                    delta_bps=point.delta_bps,
+                    sofr_rate=implied_sofr,
+                    annual_rate=row.annual_rate,
+                    monthly_interest_payment=row.monthly_interest_payment,
+                    net_cashflow_monthly=row.net_cashflow_monthly,
+                )
+            )
+
     return ScenarioBResponse(
         base=StressRow(
             sofr_rate=req.sofr_rate,
@@ -183,6 +210,7 @@ def scenario_b(req: ScenarioBRequest, _principal: CurrentPrincipal) -> ScenarioB
             net_cashflow_monthly=base.net_cashflow_monthly,
         ),
         stressed=stressed_rows,
+        forward_curve_rows=forward_rows,
     )
 
 
